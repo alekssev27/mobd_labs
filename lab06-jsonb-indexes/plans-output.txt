@@ -1,0 +1,137 @@
+PostgreSQL 17; 1000 товаров; один запуск; цены seed_data.sql случайные.
+
+BASELINE: сортировка товаров по категории и цене (запрос 6 лабораторной 2, LIMIT)
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=26.67..31.67 rows=20 width=58) (actual time=0.059..0.060 rows=20 loops=1)
+   Buffers: shared hit=75
+   ->  Incremental Sort  (cost=26.67..276.92 rows=1000 width=58) (actual time=0.059..0.059 rows=20 loops=1)
+         Sort Key: category_id, price DESC
+         Presorted Key: category_id
+         Full-sort Groups: 1  Sort Method: top-N heapsort  Average Memory: 29kB  Peak Memory: 29kB
+         Pre-sorted Groups: 1  Sort Method: top-N heapsort  Average Memory: 28kB  Peak Memory: 28kB
+         Buffers: shared hit=75
+         ->  Index Scan using idx_products_category on products  (cost=0.28..237.61 rows=1000 width=58) (actual time=0.006..0.023 rows=101 loops=1)
+               Buffers: shared hit=75
+ Planning:
+   Buffers: shared hit=24
+ Planning Time: 0.021 ms
+ Execution Time: 0.140 ms
+(14 rows)
+
+BASELINE: выборка по категории и цене (фильтрация и сортировка лабораторной 2)
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=57.90..57.92 rows=8 width=50) (actual time=0.027..0.027 rows=4 loops=1)
+   Sort Key: price DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=56
+   ->  Bitmap Heap Scan on products  (cost=5.03..57.78 rows=8 width=50) (actual time=0.017..0.025 rows=4 loops=1)
+         Recheck Cond: (category_id = 1)
+         Filter: ((price >= '1000'::numeric) AND (price <= '5000'::numeric))
+         Rows Removed by Filter: 96
+         Heap Blocks: exact=51
+         Buffers: shared hit=56
+         ->  Bitmap Index Scan on idx_products_category  (cost=0.00..5.03 rows=100 width=0) (actual time=0.007..0.007 rows=200 loops=1)
+               Index Cond: (category_id = 1)
+               Buffers: shared hit=5
+ Planning:
+   Buffers: shared hit=11
+ Planning Time: 0.024 ms
+ Execution Time: 0.030 ms
+(17 rows)
+
+BASELINE: JSONB @>
+                                              QUERY PLAN                                              
+------------------------------------------------------------------------------------------------------
+ Seq Scan on products  (cost=0.00..63.50 rows=10 width=42) (actual time=0.004..0.118 rows=10 loops=1)
+   Filter: (attributes @> '{"color": "limited_black"}'::jsonb)
+   Rows Removed by Filter: 990
+   Buffers: shared hit=51
+ Planning:
+   Buffers: shared hit=5
+ Planning Time: 0.012 ms
+ Execution Time: 0.120 ms
+(8 rows)
+
+CREATE INDEX
+CREATE INDEX
+ANALYZE
+WITH INDEX: сортировка товаров по категории и цене
+                                                                       QUERY PLAN                                                                       
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.28..5.20 rows=20 width=58) (actual time=0.007..0.012 rows=20 loops=1)
+   Buffers: shared hit=20 read=2
+   ->  Index Scan using idx_lab6_products_category_price on products  (cost=0.28..246.34 rows=1000 width=58) (actual time=0.007..0.011 rows=20 loops=1)
+         Buffers: shared hit=20 read=2
+ Planning:
+   Buffers: shared hit=24 read=1
+ Planning Time: 0.044 ms
+ Execution Time: 0.014 ms
+(8 rows)
+
+WITH INDEX: выборка по категории и цене
+                                                                  QUERY PLAN                                                                   
+-----------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=27.13..27.15 rows=8 width=50) (actual time=0.006..0.006 rows=4 loops=1)
+   Sort Key: price DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=6
+   ->  Bitmap Heap Scan on products  (cost=4.38..27.01 rows=8 width=50) (actual time=0.004..0.005 rows=4 loops=1)
+         Recheck Cond: ((category_id = 1) AND (price >= '1000'::numeric) AND (price <= '5000'::numeric))
+         Heap Blocks: exact=4
+         Buffers: shared hit=6
+         ->  Bitmap Index Scan on idx_lab6_products_category_price  (cost=0.00..4.38 rows=8 width=0) (actual time=0.002..0.002 rows=4 loops=1)
+               Index Cond: ((category_id = 1) AND (price >= '1000'::numeric) AND (price <= '5000'::numeric))
+               Buffers: shared hit=2
+ Planning Time: 0.022 ms
+ Execution Time: 0.009 ms
+(13 rows)
+
+WITH GIN: JSONB @>
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on products  (cost=12.99..39.83 rows=10 width=42) (actual time=0.007..0.010 rows=10 loops=1)
+   Recheck Cond: (attributes @> '{"color": "limited_black"}'::jsonb)
+   Heap Blocks: exact=10
+   Buffers: shared hit=13
+   ->  Bitmap Index Scan on idx_lab6_products_attributes_gin  (cost=0.00..12.99 rows=10 width=0) (actual time=0.005..0.005 rows=10 loops=1)
+         Index Cond: (attributes @> '{"color": "limited_black"}'::jsonb)
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.022 ms
+ Execution Time: 0.013 ms
+(11 rows)
+
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+INSERT WITHOUT INDEXES
+                                                             QUERY PLAN                                                              
+-------------------------------------------------------------------------------------------------------------------------------------
+ Insert on bench_no_index  (cost=0.00..3000.00 rows=0 width=0) (actual time=56.023..56.023 rows=0 loops=1)
+   Buffers: local hit=101684 dirtied=836 written=838, temp read=171 written=171
+   ->  Function Scan on generate_series g  (cost=0.00..3000.00 rows=100000 width=72) (actual time=4.698..37.617 rows=100000 loops=1)
+         Buffers: temp read=171 written=171
+ Planning Time: 0.013 ms
+ Execution Time: 56.732 ms
+(6 rows)
+
+INSERT WITH B-TREE AND GIN
+                                                             QUERY PLAN                                                              
+-------------------------------------------------------------------------------------------------------------------------------------
+ Insert on bench_with_index  (cost=0.00..3000.00 rows=0 width=0) (actual time=176.653..176.653 rows=0 loops=1)
+   Buffers: shared hit=27, local hit=558785 read=352 dirtied=2348 written=4162, temp read=171 written=171
+   ->  Function Scan on generate_series g  (cost=0.00..3000.00 rows=100000 width=72) (actual time=4.517..38.946 rows=100000 loops=1)
+         Buffers: temp read=171 written=171
+ Planning Time: 0.021 ms
+ Execution Time: 177.069 ms
+(6 rows)
+
+ without_indexes | with_indexes 
+-----------------+--------------
+          100000 |       100000
+(1 row)
+
